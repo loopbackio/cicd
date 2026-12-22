@@ -16,8 +16,12 @@ terraform {
   # No backend block: the pilot uses local state, which .gitignore excludes.
 }
 
-# The token comes from the GITHUB_TOKEN environment variable. For the pilot it
-# must be read-only, so that even a mistaken `tofu apply` cannot change GitHub.
+# Signs in as a GitHub App, using the GITHUB_APP_* environment variables. For the
+# pilot the App must be read-only, so that even a mistaken `tofu apply` cannot
+# change GitHub. The empty block makes a missing variable an error, instead of
+# falling back to someone's personal token.
 provider "github" {
   owner = "loopbackio"
+
+  app_auth {}
 }

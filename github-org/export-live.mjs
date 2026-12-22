@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 // Writes data/teams.json and data/npm-publish.json from what is live on GitHub.
-// Only reads from GitHub: GET requests, plus one GraphQL query for team members.
-// Needs Node.js 18+ and GITHUB_TOKEN.
+// Only reads from GitHub. Needs Node.js 18+ and the same GITHUB_APP_* variables
+// as OpenTofu (see README.md).
 //
 // The files are meant to be public, so secret teams and private repositories are
 // left out. Their names are only printed to the terminal.
+import {createSign} from 'node:crypto';
 import {mkdir, writeFile} from 'node:fs/promises';
 
 const ORG = 'loopbackio';
@@ -15,8 +16,41 @@ const API =
 const RANK = ['pull', 'triage', 'push', 'maintain', 'admin'];
 const ROLE_TO_PERMISSION = {read: 'pull', write: 'push'};
 
-const token = process.env.GITHUB_TOKEN;
-if (!token) throw new Error('Set GITHUB_TOKEN first (see README.md).');
+// Trades the App's private key for a token that expires after an hour.
+async function installationToken() {
+  const {
+    GITHUB_APP_ID: appId,
+    GITHUB_APP_INSTALLATION_ID: installationId,
+    GITHUB_APP_PEM_FILE: pem,
+  } = process.env;
+  if (!appId || !installationId || !pem) {
+    throw new Error('Set the GITHUB_APP_* variables first (see README.md).');
+  }
+  const encode = value =>
+    Buffer.from(JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const claims = {iat: now - 60, exp: now + 300, iss: appId};
+  const unsigned = `${encode({alg: 'RS256', typ: 'JWT'})}.${encode(claims)}`;
+  const signature = createSign('RSA-SHA256')
+    .update(unsigned)
+    .sign(pem.replaceAll('\\n', '\n'), 'base64url');
+  const res = await fetch(
+    `${API}/app/installations/${installationId}/access_tokens`,
+    {
+      method: 'POST',
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: `Bearer ${unsigned}.${signature}`,
+      },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`App sign-in failed: ${res.status} ${await res.text()}`);
+  }
+  return (await res.json()).token;
+}
+
+const token = await installationToken();
 
 async function get(path, {optional = false} = {}) {
   const res = await fetch(`${API}/${path}`, {

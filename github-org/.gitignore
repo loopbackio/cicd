@@ -6,3 +6,4 @@
 *.tfstate.*
 *.tfplan
 *.tfvars
+*.pem

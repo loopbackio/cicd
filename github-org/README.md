@@ -14,32 +14,35 @@ the difference between those files and GitHub. The pilot covers:
 | `npm-publish.tf` | The `npm-publish` environment on loopback-next, limited to `master` |
 | `rulesets.tf`    | The two release tag rulesets on loopback-next                       |
 
-**This is preview only. Do not run `tofu apply`.** The read-only token below
-means GitHub would refuse the changes even if you did.
+**This is preview only. Do not run `tofu apply`.** The read-only GitHub App
+below means GitHub would refuse the changes even if you did.
 
 ## Run the preview
 
 1. [Install OpenTofu](https://opentofu.org/docs/intro/install/) 1.10 or later.
    You also need Node.js 18 or later.
-2. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new)
-   with **loopbackio** as the resource owner and access to all repositories.
-   Give it only these permissions, all read-only:
-   - Organization: **Members**
+2. As an org owner,
+   [create a GitHub App](https://github.com/organizations/loopbackio/settings/apps/new)
+   owned by loopbackio. Turn off the webhook, and give it only these
+   permissions, all read-only:
    - Repository: **Actions** (for the environment) and **Metadata**
-
-   If you are not an org owner, an owner has to approve the token. Avoid
-   `gh auth token`, because that token can write.
-
-3. Run:
+   - Organization: **Members**
+3. Install the App on loopbackio with access to all repositories, then generate
+   a private key. Keep the key out of this repository.
+4. Run the commands below. The App ID is on the App's settings page. The
+   installation ID is the number at the end of the address of the installation's
+   settings page.
 
    ```sh
-   export GITHUB_TOKEN=github_pat_...
-   node export-live.mjs   # writes data/teams.json and data/npm-publish.json
+   export GITHUB_APP_ID=123456
+   export GITHUB_APP_INSTALLATION_ID=12345678
+   export GITHUB_APP_PEM_FILE="$(cat path/to/private-key.pem)" # the contents
+   node export-live.mjs # writes data/teams.json and data/npm-publish.json
    tofu init
    tofu plan
    ```
 
-4. To include the `npm-publish` environment, choose who can approve a publish.
+5. To include the `npm-publish` environment, choose who can approve a publish.
    Use team names as they appear in `data/teams.json`:
 
    ```sh
@@ -57,8 +60,8 @@ teams should show as imports with no changes. Two results are expected:
 - **Both rulesets show `+ bypass_actors`.** This is not a real difference.
   GitHub
   [hides the bypass list](https://docs.github.com/en/rest/repos/rules#get-a-repository-ruleset)
-  from tokens that cannot edit the ruleset. The list in `rulesets.tf` was copied
-  from GitHub on 2026-12-22 using admin access.
+  from anyone who cannot edit the ruleset, including this App. The list in
+  `rulesets.tf` was copied from GitHub on 2026-12-22 using admin access.
 - **`npm-publish` shows as two additions** if the environment does not exist
   yet.
 
@@ -78,6 +81,12 @@ Anything else is a real difference.
   repository is public. The files in `data/` do show team members, including
   people who keep their organization membership private.
 - The state file is ignored by Git. It can hold more than the config does.
+
+## Applying changes later
+
+Create a second App for that, with its key stored only in the environment that
+requires approval. Do not give this App write access: whoever holds its key gets
+every permission the App has.
 
 ## Before the first commit of `data/`
 
