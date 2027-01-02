@@ -20,6 +20,6 @@
   },
   "homepage": "https://github.com/loopbackio/cicd#readme",
   "devDependencies": {
-    "renovate": "^45.41.3"
+    "renovate": "^45.61.2"
   }
 }
